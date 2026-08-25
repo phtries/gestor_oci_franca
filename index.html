@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gestor de OCI's</title>
+    <link rel="icon" type="image/x-icon" href="data/logo.ico" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              brand: {
+                cyan: '#00e0ff',
+                emerald: '#05a37a',
+                dark: '#0b1220',
+                panel: '#111827',
+                card: '#131d2a'
+              }
+            },
+            boxShadow: {
+              glow: '0 0 30px rgba(0,224,255,0.22)'
+            }
+          }
+        }
+      };
+    </script>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Secretaria Municipal de Saúde de Franca/SP</p>
+          <h1>Gestor de OCI's</h1>
+        </div>
+        <div class="status-pill">
+          <span class="status-dot"></span>
+          <span id="storage-status">Armazenamento Local Ativo</span>
+        </div>
+      </header>
+
+      <nav class="tab-nav" aria-label="Navegação principal">
+        <button class="tab-button active" data-tab="remessa">1. Faturamento & Remessa</button>
+        <button class="tab-button" data-tab="tabelas">2. Tabelas Auxiliares</button>
+        <button class="tab-button" data-tab="remessa-final">3. Remessa DATASUS & Histórico</button>
+      </nav>
+
+      <main class="main-content">
+        <!-- 1. Aba 1: Faturamento & Remessa -->
+        <section id="tab-remessa" class="tab-panel active">
+          <div class="panel-card upload-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Importação de Arquivo</h2>
+                <p>Arraste e solte uma planilha .xlsx para o faturamento e remessa.</p>
+              </div>
+            </div>
+            <div class="dropzone" id="dropzone" tabindex="0" aria-label="Entrada de arquivo Excel">
+              <input id="xlsx-input" type="file" accept=".xlsx,.xls,.csv" hidden />
+              <div class="dropzone-inner">
+                <div class="drop-icon">⬆</div>
+                <h3>Arraste aqui o arquivo</h3>
+                <p>ou clique para selecionar</p>
+                <button type="button" class="primary-btn small" id="trigger-upload">Selecionar Arquivo</button>
+              </div>
+            </div>
+            <div style="margin-top: 1rem; text-align: center;"><button type="button" class="secondary-btn small" id="btn-baixar-modelo">Baixar Planilha Modelo (.xlsx)</button></div>
+          </div>
+
+          <div class="panel-card remessa-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Conferência da Grade</h2>
+                <p>Selecione, valide e confirme os pacientes carregados da planilha.</p>
+              </div>
+            </div>
+
+            <div class="summary-row" id="summary-cards"></div>
+
+            <div class="toolbar remessa-toolbar">
+              <div class="filter-group" id="remessa-filters">
+                <button class="filter-btn active" data-filter="all" type="button">Todos</button>
+                <button class="filter-btn" data-filter="valid" type="button">Apenas Válidos</button>
+                <button class="filter-btn" data-filter="alert" type="button">Com Alertas</button>
+              </div>
+              <div class="actions-inline">
+                <button type="button" class="primary-btn" id="select-all-rows">Selecionar Todos</button>
+                <button type="button" class="primary-btn" id="btn-avancar-remessa">Avançar para Remessa DATASUS ➔</button>
+                <button type="button" class="secondary-btn delete-btn" id="btn-remover-selecionados">Excluir Selecionados</button>
+                <button type="button" class="secondary-btn" id="btn-limpar-grade">Limpar Grade</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table remessa-table">
+                <thead>
+                  <tr>
+                    <th><input id="master-checkbox" type="checkbox" /></th>
+                    <th>Paciente</th>
+                    <th>CPF</th>
+                    <th>Especialidade / OCI</th>
+                    <th>Solicitante</th>
+                    <th>Unidade</th>
+                    <th>Exame</th>
+                    <th>Status</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="table-remessa"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Aba 2: Tabelas Auxiliares -->
+        <section id="tab-tabelas" class="tab-panel">
+          <div class="settings-actions" style="margin-bottom: 1rem;">
+            <button type="button" class="primary-btn small" id="btn-export-backup">Exportar Catálogo (.json)</button>
+            <label class="primary-btn small file-btn">
+              Importar Catálogo (.json)
+              <input id="import-backup-input" type="file" accept="application/json" hidden />
+            </label>
+          </div>
+          <div class="subtabs" role="tablist" aria-label="Subabas das tabelas auxiliares">
+            <button class="subtab-button active" data-subtab="medicos">Médicos</button>
+            <button class="subtab-button" data-subtab="estabelecimentos">Estabelecimentos</button>
+            <button class="subtab-button" data-subtab="procedimentos">Catálogo de OCI's</button>
+            <button class="subtab-button" data-subtab="exames">Exames de Radiologia</button>
+            <button class="subtab-button" data-subtab="numeracoes">Numerações APAC</button>
+          </div>
+
+          <div id="subtab-medicos" class="subtab-panel active">
+            <div class="toolbar">
+              <input id="search-medicos" type="search" placeholder="Buscar por nome ou CNS" />
+              <button type="button" class="primary-btn" data-open-modal="medico-form">Novo Registro</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Nome</th>
+                    <th>CNS</th>
+                    <th>CBO</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="table-medicos"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="subtab-estabelecimentos" class="subtab-panel">
+            <div class="toolbar">
+              <input id="search-estabelecimentos" type="search" placeholder="Buscar por nome ou CNES" />
+              <button type="button" class="primary-btn" data-open-modal="estabelecimento-form">Novo Registro</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Nome Fantasia</th>
+                    <th>CNES</th>
+                    <th>Município</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="table-estabelecimentos"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="subtab-procedimentos" class="subtab-panel">
+            <div class="toolbar">
+              <input id="search-procedimentos" type="search" placeholder="Buscar tipo, código ou nome" />
+            </div>
+            <div id="catalogo-oci" class="cards-wrap"></div>
+          </div>
+
+          <div id="subtab-exames" class="subtab-panel">
+            <div class="toolbar">
+              <input id="search-exames" type="search" placeholder="Buscar código ou descrição do exame" />
+              <button type="button" class="primary-btn" data-open-modal="exame-form">Novo Exame RX</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Código TUSS</th>
+                    <th>Descrição do Exame</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="table-exames"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="subtab-numeracoes" class="subtab-panel">
+            <div class="numeracao-header">
+              <div class="counter-card">
+                <span>Saldo atual</span>
+                <strong id="numeracao-saldo">0</strong>
+              </div>
+              <div class="actions-inline">
+                <input id="search-numeracoes" type="search" placeholder="Buscar numeração" />
+                <button type="button" class="secondary-btn" id="btn-limpar-estoque">Limpar Estoque</button>
+                <button type="button" class="primary-btn" data-open-modal="numeracao-form">Colar lote</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table compact-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Numeração APAC</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="table-numeracoes"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Aba 3: Remessa DATASUS & Histórico -->
+        <section id="tab-remessa-final" class="tab-panel">
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Parâmetros da Remessa DATASUS</h2>
+                <p>Revise os dados do cabeçalho oficial antes de baixar os arquivos.</p>
+              </div>
+              <div class="actions-inline">
+                <button type="button" class="primary-btn" id="btn-gerar-remessa-datasus">GERAR E BAIXAR ARQUIVOS DA REMESSA</button>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="input-grid">
+                <label>
+                  <span>Competência (AAAAMM)</span>
+                  <input id="remessa-competencia" type="text" maxlength="6" placeholder="202608" />
+                </label>
+                <label>
+                  <span>Versão do Layout</span>
+                  <input id="remessa-versao" type="text" value="03.18" />
+                </label>
+                <label>
+                  <span>Órgão Origem</span>
+                  <input id="remessa-orgao" type="text" value="SECRETARIA MUNICIPAL DE SAUDE" />
+                </label>
+                <label>
+                  <span>Sigla</span>
+                  <input id="remessa-sigla" type="text" value="SECRET" />
+                </label>
+                <label>
+                  <span>CNPJ Prestador</span>
+                  <input id="remessa-cnpj" type="text" value="47970769000104" />
+                </label>
+                <label>
+                  <span>Médico Autorizador</span>
+                  <select id="remessa-medico-auditor"></select>
+                </label>
+              </div>
+
+              <div class="panel-card" style="margin-top: 0;">
+                <h3>Resumo do Lote</h3>
+                <div class="stats-grid">
+                  <div class="stat-box">
+                    <small>APACs Selecionadas</small>
+                    <strong id="remessa-total-apacs">0</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card" style="margin-top: 1.5rem;">
+            <div class="panel-head">
+              <div>
+                <h2>Histórico de Remessas Geradas</h2>
+                <p>Consulte os lotes faturados ou devolva numerações ao estoque.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Data / Hora</th>
+                    <th>Competência</th>
+                    <th>Total APACs</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="table-historico-remessas"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Modais do Sistema -->
+    <div class="modal hidden" id="modal-registro" aria-hidden="true">
+      <div class="modal-backdrop" data-close-modal="modal-registro"></div>
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="modal-title">Novo registro</h3>
+          <button type="button" class="close-btn" data-close-modal="modal-registro">×</button>
+        </div>
+        <form id="dynamic-form"></form>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="modal-numeracao" aria-hidden="true">
+      <div class="modal-backdrop" data-close-modal="modal-numeracao"></div>
+      <div class="modal-card narrow">
+        <div class="modal-header">
+          <h3>Colar lote de numerações</h3>
+          <button type="button" class="close-btn" data-close-modal="modal-numeracao">×</button>
+        </div>
+        <form id="numeracao-form">
+          <label>
+            <span>Lote de numerações</span>
+            <textarea id="numeracao-lote-input" rows="8" placeholder="352670197675-4&#10;352670197676-5"></textarea>
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="primary-btn">Validar e adicionar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="modal-remessa-summary" aria-hidden="true">
+      <div class="modal-backdrop" data-close-modal="modal-remessa-summary"></div>
+      <div class="modal-card narrow">
+        <div class="modal-header">
+          <h3>Resumo da remessa</h3>
+          <button type="button" class="close-btn" data-close-modal="modal-remessa-summary">×</button>
+        </div>
+        <ul id="remessa-summary-content" class="summary-list"></ul>
+      </div>
+    </div>
+
+    <!-- Modal de Conferência / Edição de Linha da Remessa -->
+    <div class="modal hidden" id="modal-remessa" aria-hidden="true">
+      <div class="modal-backdrop" data-close-modal="modal-remessa"></div>
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="remessa-modal-title">Conferência da remessa</h3>
+          <button type="button" class="close-btn" data-close-modal="modal-remessa">×</button>
+        </div>
+
+        <div class="modal-tabs" id="remessa-tabs">
+          <button type="button" class="quick-tab active" data-remessa-tab="dados">Dados pessoais</button>
+          <button type="button" class="quick-tab" data-remessa-tab="procedimentos">Procedimentos e exames</button>
+          <button type="button" class="quick-tab" data-remessa-tab="faturamento">Faturamento / autorização</button>
+        </div>
+
+        <form id="remessa-form">
+          <!-- Aba 1: Dados Pessoais -->
+          <div class="quick-tab-panel active" data-remessa-panel="dados">
+            <div class="form-grid">
+              <label><span>Nome completo</span><input name="nome" type="text" /></label>
+              <label><span>CPF</span><input name="cpf" type="text" /></label>
+              <label><span>Data de nascimento</span><input name="data_nascimento" type="date" /></label>
+              <label><span>Sexo</span><input name="sexo" type="text" /></label>
+              <label><span>Raça/Cor</span><input name="raca_cor" type="text" /></label>
+              <label><span>Mãe</span><input name="mae" type="text" /></label>
+              <label><span>Endereço</span><input name="rua" type="text" /></label>
+              <label><span>Número</span><input name="nro" type="text" /></label>
+              <label><span>Bairro</span><input name="bairro" type="text" /></label>
+              <label><span>CEP</span><input name="cep" type="text" /></label>
+              <label><span>Contato</span><input name="contato_1" type="text" /></label>
+              <label><span>CID</span><input name="cid" type="text" /></label>
+            </div>
+          </div>
+
+          <!-- Aba 2: Procedimentos e Exames -->
+          <div class="quick-tab-panel" data-remessa-panel="procedimentos">
+            <div class="form-grid">
+              <label>
+                <span>Especialidade / OCI</span>
+                <select name="oci" id="modal-select-oci">
+                  <option value="CARDIOLOGIA">CARDIOLOGIA</option>
+                  <option value="ORTOPEDIA">ORTOPEDIA</option>
+                  <option value="RISCO_CIRURGICO">RISCO_CIRURGICO</option>
+                </select>
+              </label>
+              <label>
+                <span>Exame / Procedimento</span>
+                <select name="exame" id="modal-select-exame"></select>
+              </label>
+              <label>
+                <span>Médico solicitante</span>
+                <select name="medico_solicitante" id="modal-select-medico-solicitante"></select>
+              </label>
+              <label>
+                <span>Unidade solicitante</span>
+                <select name="unidade_solicitante" id="modal-select-unidade-solicitante"></select>
+              </label>
+              <label>
+                <span>Médico executante</span>
+                <select name="medico_executante" id="modal-select-medico-executante"></select>
+              </label>
+              <label>
+                <span>Unidade executante</span>
+                <select name="unidade_executante" id="modal-select-unidade-executante"></select>
+              </label>
+              <label>
+                <span>Unidade executante do exame (Terceiro)</span>
+                <select name="unidade_exame" id="modal-select-unidade-exame"></select>
+              </label>
+              <label><span>Data do Exame</span><input name="data_exame" id="modal-data-exame" type="date" /></label>
+            </div>
+          </div>
+
+          <!-- Aba 3: Faturamento / Autorização -->
+          <div class="quick-tab-panel" data-remessa-panel="faturamento">
+            <div class="form-grid">
+              <label><span>Data início (1ª Consulta)</span><input name="data_inicial" id="modal-data-inicio" type="date" /></label>
+              <label><span>Data fim (2ª Consulta)</span><input name="data_final" id="modal-data-fim" type="date" /></label>
+              <label><span>Autorização / numeração</span><input name="numeracao_apac" type="text" /></label>
+              <label><span>Status</span>
+                <select name="status">
+                  <option value="valid">Válido</option>
+                  <option value="warning">Atenção</option>
+                </select>
+              </label>
+              <label style="grid-column: span 2;"><span>Observações</span><textarea name="observacoes" rows="4"></textarea></label>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="primary-btn">Salvar conferência</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="https://unpkg.com/firebase@8.10.1/firebase-app.js"></script>
+    <script src="https://unpkg.com/firebase@8.10.1/firebase-database.js"></script>
+    <script src="js/firebase-adapter.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/data-defaults.js"></script>
+    <script src="js/excel-parser.js?v=2.0"></script>
+    <script src="js/datasus-generator.js?v=2.0"></script>
+    <script src="js/ui.js?v=2.0"></script>
+    <script src="js/app.js?v=2.0"></script>
+  </body>
+</html>
