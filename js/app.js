@@ -527,7 +527,7 @@
         cnes_solicitante: unidadeSolicitante?.cnes || row.cnes_solicitante || '5778204',
         cnes_executante: cnesExecutante,
         cnes_unidade_exame: cnesUnidadeExame,
-        cnes_terceiro: resolverCnesTerceiro(cnesExecutante, cnesUnidadeExame, exigeTerceiro),
+        cnes_terceiro: window.GestorOCI.DatasusGenerator.resolverCnesTerceiro(cnesExecutante, cnesUnidadeExame, exigeTerceiro),
         cbo_medico: medicoSolicitante?.cbo || row.cbo_medico || '225120'
       };
     });
@@ -851,7 +851,7 @@
       const textarea = document.getElementById('numeracao-lote-input');
       const values = (textarea?.value || '')
         .split(/\r?\n|[,;\s]+/)
-        .map((item) => normalizeNumeracao(item))
+        .map((item) => item.trim())
         .filter((item) => item && /^\d{12}-\d$/.test(item));
 
       if (!values.length) {
