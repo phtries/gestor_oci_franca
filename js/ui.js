@@ -1,5 +1,58 @@
 (function (global) {
   const ui = {
+    initTabs() {
+      // Navegação entre Abas Principais
+      document.querySelectorAll('.tab-nav .tab-button').forEach((button) => {
+        button.addEventListener('click', () => {
+          const tabName = button.getAttribute('data-tab');
+          if (!tabName) return;
+
+          document.querySelectorAll('.tab-nav .tab-button').forEach((b) => b.classList.remove('active'));
+          button.classList.add('active');
+
+          document.querySelectorAll('.main-content .tab-panel').forEach((panel) => panel.classList.remove('active'));
+          const targetPanel = document.getElementById(`tab-${tabName}`);
+          if (targetPanel) {
+            targetPanel.classList.add('active');
+          }
+        });
+      });
+
+      // Navegação entre Subabas das Tabelas Auxiliares
+      document.querySelectorAll('.subtabs .subtab-button').forEach((button) => {
+        button.addEventListener('click', () => {
+          const subtabName = button.getAttribute('data-subtab');
+          if (!subtabName) return;
+
+          document.querySelectorAll('.subtabs .subtab-button').forEach((b) => b.classList.remove('active'));
+          button.classList.add('active');
+
+          document.querySelectorAll('.subtab-panel').forEach((panel) => panel.classList.remove('active'));
+          const targetSubpanel = document.getElementById(`subtab-${subtabName}`);
+          if (targetSubpanel) {
+            targetSubpanel.classList.add('active');
+          }
+        });
+      });
+
+      // Navegação nas Abas Internas do Modal de Conferência
+      document.querySelectorAll('#remessa-tabs .quick-tab').forEach((button) => {
+        button.addEventListener('click', () => {
+          const panelName = button.getAttribute('data-remessa-tab');
+          if (!panelName) return;
+
+          document.querySelectorAll('#remessa-tabs .quick-tab').forEach((b) => b.classList.remove('active'));
+          button.classList.add('active');
+
+          document.querySelectorAll('.quick-tab-panel').forEach((panel) => panel.classList.remove('active'));
+          const target = document.querySelector(`[data-remessa-panel="${panelName}"]`);
+          if (target) {
+            target.classList.add('active');
+          }
+        });
+      });
+    },
+
     showToast(type, message) {
       const container = document.getElementById('toast-container');
       if (!container) return;
@@ -24,16 +77,6 @@
       const estabelecimentos = Array.isArray(state.estabelecimentos) ? state.estabelecimentos.length : 0;
       const procedimentos = Array.isArray(state.procedimentos_oci) ? state.procedimentos_oci.length : 0;
       const numeracoes = Array.isArray(state.numeracoes_apac?.lista) ? state.numeracoes_apac.lista.length : 0;
-
-      const medicosEl = document.getElementById('stat-medicos');
-      const estabsEl = document.getElementById('stat-estabelecimentos');
-      const procedimentosEl = document.getElementById('stat-procedimentos');
-      const numEl = document.getElementById('stat-numeracoes');
-
-      if (medicosEl) medicosEl.textContent = String(medicos);
-      if (estabsEl) estabsEl.textContent = String(estabelecimentos);
-      if (procedimentosEl) procedimentosEl.textContent = String(procedimentos);
-      if (numEl) numEl.textContent = String(numeracoes);
 
       const saldoEl = document.getElementById('numeracao-saldo');
       if (saldoEl) saldoEl.textContent = String(numeracoes);
@@ -397,7 +440,6 @@
         select.appendChild(option);
       });
 
-      // Se a planilha trouxe um valor que não existe na tabela auxiliar, adiciona como opção de alerta
       if (current && !valorExisteNoCatalogo) {
         const warningOption = document.createElement('option');
         warningOption.value = current;
@@ -473,7 +515,7 @@
       const auditor = document.getElementById('remessa-medico-auditor');
       const selecionados = Array.isArray(state.remessaRows) ? state.remessaRows.filter((row) => row.selected).length : 0;
       if (competencia) competencia.value = config.competencia || new Date().toISOString().slice(0, 7).replace('-', '');
-      if (versao) versao.value = config.versao || '03.18';
+      if (versao) versao.value = config.versao || '04.01';
       if (orgao) orgao.value = config.orgaoOrigem || 'SECRETARIA MUNICIPAL DE SAUDE';
       if (sigla) sigla.value = config.sigla || 'SECRET';
       if (cnpj) cnpj.value = config.cnpj || '47970769000104';
@@ -510,9 +552,12 @@
           </td>
         </tr>
       `).join('');
-    },
-
+    }
   };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    ui.initTabs();
+  });
 
   global.GestorOCI = global.GestorOCI || {};
   global.GestorOCI.UI = ui;
