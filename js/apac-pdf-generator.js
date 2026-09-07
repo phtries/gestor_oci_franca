@@ -26,6 +26,59 @@
     "0201010010": "EXAME ESPECIAL DE RASTREAMENTO DE DOENCAS CARDIOVASCULARES"
   };
 
+  // DICIONÁRIO FIXO DE CIDs (Opção 1)
+  const CIDS_FALLBACK = {
+    // Cardiologia & Risco
+    "Z136": "Exame especial de rastreamento de doenças cardiovasculares",
+    "Z848": "História familiar de outras afecções especificadas",
+    "Z018": "Outros exames especiais especificados",
+    "Z488": "Outro seguimento cirúrgico especificado",
+    "Z489": "Seguimento cirúrgico não especificado",
+    "I10": "Hipertensão essencial (primária)",
+    "I11": "Doença cardíaca hipertensiva",
+    
+    // Ortopedia (M15 a M19, M250, M91 a M95, Q65, Q66)
+    "M15": "Poliartrose",
+    "M150": "(Osteo)artrose primária generalizada",
+    "M153": "Artrose múltipla secundária",
+    "M154": "(Osteo)artrose erosiva",
+    "M158": "Outras poliartroses",
+    "M159": "Poliartrose não especificada",
+    "M16": "Coxartrose [artrose do quadril]",
+    "M160": "Coxartrose primária bilateral",
+    "M161": "Outras coxartroses primárias",
+    "M162": "Coxartrose bilateral resultante de displasia",
+    "M163": "Outras coxartroses displásicas",
+    "M164": "Coxartrose bilateral pós-traumática",
+    "M165": "Outras coxartroses pós-traumáticas",
+    "M166": "Outras coxartroses secundárias bilaterais",
+    "M167": "Outras coxartroses secundárias",
+    "M169": "Coxartrose não especificada",
+    "M17": "Gonartrose [artrose do joelho]",
+    "M170": "Gonartrose primária bilateral",
+    "M171": "Outras gonartroses primárias",
+    "M172": "Gonartrose pós-traumática bilateral",
+    "M173": "Outras gonartroses pós-traumática",
+    "M174": "Outras gonartroses secundárias bilaterais",
+    "M175": "Outras gonartroses secundárias",
+    "M179": "Gonartrose não especificada",
+    "M18": "Artrose da primeira articulação carpometacarpiana",
+    "M19": "Outras artroses",
+    "M190": "Artrose primária de outras articulações",
+    "M191": "Artrose pós-traumática de outras articulações",
+    "M192": "Outras artroses secundárias",
+    "M198": "Outras artroses especificadas",
+    "M199": "Artrose não especificada",
+    "M250": "Hemartrose",
+    "M91": "Osteocondrose juvenil do quadril e da pelve",
+    "M92": "Outras osteocondroses juvenis",
+    "M93": "Outras osteocondropatias",
+    "M94": "Outros transtornos das cartilagens",
+    "M95": "Outras deformidades adquiridas do sistema osteomuscular",
+    "Q65": "Malformações congênitas do quadril",
+    "Q66": "Deformidades congênitas do pé"
+  };
+
   function somenteDigitos(val) {
     return String(val || '').replace(/\D/g, '');
   }
@@ -42,7 +95,26 @@
     return codigo || '';
   }
 
-  // Trava rígida para o texto não invadir colunas vizinhas no formulário
+  // --- MÁSCARAS DE FORMATAÇÃO ---
+  function formatarDocPaciente(doc) {
+    const d = somenteDigitos(doc);
+    if (d.length === 11) {
+      return `CPF: ${d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')}`;
+    } else if (d.length === 15) {
+      return `CNS: ${d.replace(/(\d{3})(\d{4})(\d{4})(\d{4})/, '$1 $2 $3 $4')}`;
+    }
+    return doc;
+  }
+
+  function formatarApacComPontos(num) {
+    const d = somenteDigitos(num);
+    if (d.length === 13) {
+      return d.replace(/(\d{3})(\d{3})(\d{3})(\d{3})(\d{1})/, '$1.$2.$3.$4-$5');
+    }
+    return num;
+  }
+  // ------------------------------------
+
   function limitarTexto(texto, limite) {
     if (!texto) return '';
     const str = String(texto).trim();
@@ -50,7 +122,6 @@
     return str.substring(0, limite) + '...';
   }
 
-  // BUSCA BLINDADA: Lê direto do cofre do navegador (localStorage) ou do HTML renderizado
   function buscarNomeProcedimento(cod) {
     if (!cod) return '';
     const limpo = somenteDigitos(cod);
@@ -77,7 +148,6 @@
        }
     } catch(e) {}
 
-    // Fallback: busca visualmente na tabela de Exames (Aba 2)
     try {
        const rxRows = document.querySelectorAll('#table-exames tr');
        for(let row of rxRows) {
@@ -96,7 +166,6 @@
     if (!cnes) return '';
     const limpo = somenteDigitos(cnes);
     
-    // 1. Busca no Banco de Dados Local
     try {
        const raw = localStorage.getItem('gestor_oci_state_v1');
        if (raw) {
@@ -116,7 +185,6 @@
        }
     } catch(e) {}
 
-    // 2. Busca na Tabela Visual (Aba 2)
     try {
        const rows = document.querySelectorAll('#table-estabelecimentos tr');
        for(let row of rows) {
@@ -178,7 +246,9 @@
           }
        }
     } catch(e) {}
-    return '';
+    
+    // Se não achou na memória do Gestor OCI, busca no nosso dicionário fixo
+    return CIDS_FALLBACK[cidStr] || '';
   }
 
   function strip(linha, ini, fim) {
@@ -299,7 +369,6 @@
       const page = pdfDoc.addPage([210 * MM_TO_PT, 297 * MM_TO_PT]);
       page.drawImage(templateImage, { x: 0, y: 0, width: 210 * MM_TO_PT, height: 297 * MM_TO_PT });
 
-      // O Cruzamento Blindado agora garante o nome em vez do CNES cru
       const nomeEstabSol = buscarNomeEstabelecimento(apac.cnes_solicitante) || apac.cnes_solicitante || '';
       const nomeEstabExec = buscarNomeEstabelecimento(apac.cnes_executante) || apac.cnes_executante || '';
       const nomeMedSol = buscarNomeMedico(apac.cns_responsavel) || apac.medico_responsavel || '';
@@ -307,10 +376,12 @@
       const nomeProcPrinc = buscarNomeProcedimento(apac.procedimento_principal);
 
       const procStr = String(apac.procedimento_principal || '').trim();
-      let docPaciente = apac.cns_paciente || apac.cpf_paciente || '';
+      let docPacienteRaw = apac.cns_paciente || apac.cpf_paciente || '';
       if (procStr.startsWith('09')) {
-        docPaciente = apac.cpf_paciente || '';
+        docPacienteRaw = apac.cpf_paciente || '';
       }
+
+      const docPaciente = formatarDocPaciente(docPacienteRaw);
 
       let endereco = `${apac.logradouro || ''}, ${apac.numero_endereco || ''}`;
       if (apac.complemento) endereco += ` - ${apac.complemento}`;
@@ -334,7 +405,6 @@
       desenharTexto(page, font, apac.uf_codigo === '35' ? 'SP' : apac.uf_codigo, 155, 88.5, 9);
       desenharTexto(page, font, apac.cep, 167, 88.5, 9);
 
-      // Limite rígido de 42 caracteres no procedimento
       desenharTexto(page, font, formatarProcedimento(apac.procedimento_principal), 11.7, 103, 8);
       desenharTexto(page, font, limitarTexto(nomeProcPrinc, 42), 78, 103, 8);
       desenharTexto(page, font, '1', 180, 103, 8);
@@ -362,7 +432,9 @@
       desenharTexto(page, font, limitarTexto(nomeMedAut, 40), 13, 246, 9);
       desenharTexto(page, font, apac.codigo_emissor, 105, 246, 9);
       desenharTexto(page, font, apac.cns_autorizador, 55, 257.5, 9);
-      desenharTexto(page, font, apac.numero_apac, 140, 246, 9);
+      
+      desenharTexto(page, font, formatarApacComPontos(apac.numero_apac), 140, 246, 9);
+      
       desenharTexto(page, font, formatarData(apac.data_inicio_validade), 13, 270, 9);
 
       const periodo = `${formatarData(apac.data_inicio_validade)} a ${formatarData(apac.data_fim_validade)}`;
