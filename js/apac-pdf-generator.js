@@ -232,6 +232,21 @@
     return '';
   }
 
+  function buscarDadosMedicoCompleto(cns) {
+    if (!cns) return null;
+    const limpo = somenteDigitos(cns);
+    try {
+       const raw = localStorage.getItem('gestor_oci_state_v1');
+       if (raw) {
+          const local = JSON.parse(raw);
+          if (Array.isArray(local.medicos)) {
+             return local.medicos.find(m => m && somenteDigitos(m.cartao_sus) === limpo) || null;
+          }
+       }
+    } catch(e) {}
+    return null;
+  }
+
   function buscarCid(cod) {
     if (!cod) return '';
     const cidStr = String(cod).trim().toUpperCase();
@@ -364,6 +379,7 @@
     const pdfDoc = await PDFLib.PDFDocument.create();
     const templateImage = await pdfDoc.embedPng(templateBytes);
     const font = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(PDFLib.StandardFonts.HelveticaBold);
 
     for (const apac of apacs) {
       const page = pdfDoc.addPage([210 * MM_TO_PT, 297 * MM_TO_PT]);
@@ -443,6 +459,12 @@
 
       desenharTexto(page, font, limitarTexto(nomeEstabExec, 65), 13, 283, 9);
       desenharTexto(page, font, apac.cnes_executante, 165, 283, 9);
+
+      const medicoSolCompleto = buscarDadosMedicoCompleto(apac.cns_responsavel);
+      if (medicoSolCompleto && medicoSolCompleto.crm) {
+        desenharTexto(page, fontBold, limitarTexto(medicoSolCompleto.nome_completo, 40), 138, 228, 7);
+        desenharTexto(page, fontBold, `CRM ${medicoSolCompleto.crm}/${medicoSolCompleto.uf_crm || 'SP'}`, 138, 230, 7);
+      }
     }
 
     return await pdfDoc.save();
@@ -605,6 +627,13 @@
       let apacsFiltradas = apacsCarregadas.filter(a => procsSelecionados.includes(a.procedimento_principal));
       const criterio = document.getElementById('select-ordenacao-apac')?.value;
       apacsFiltradas = ordenarApacs(apacsFiltradas, criterio);
+      const medicosSemCrm = apacsFiltradas.filter(a => {
+        const med = buscarDadosMedicoCompleto(a.cns_responsavel);
+        return !med || !med.crm;
+      });
+      if (medicosSemCrm.length > 0) {
+        window.GestorOCI.UI.showToast('warning', `Atenção: ${medicosSemCrm.length} APAC(s) têm médicos sem CRM cadastrado. A assinatura sairá incompleta no PDF.`);
+      }
 
       try {
         const resp = await fetch(TEMPLATE_PATH);

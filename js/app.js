@@ -8,7 +8,8 @@
       fields: [
         { name: 'nome_completo', label: 'Nome completo', type: 'text', required: true },
         { name: 'cartao_sus', label: 'CNS', type: 'text', required: true, validator: 'cns' },
-        { name: 'cbo', label: 'CBO', type: 'text', required: true, validator: 'cbo' }
+        { name: 'cbo', label: 'CBO', type: 'text', required: true, validator: 'cbo' },
+        { name: 'crm_group', label: 'CRM e Estado (UF)', type: 'crm_uf' }
       ]
     },
     estabelecimento: {
@@ -117,21 +118,15 @@
 
   function isCadastroValido(row, state = appState) {
     const normalizar = (value) => sanitizeText(value).toUpperCase();
-    const existe = (items, key, value) => {
-      const esperado = normalizar(value);
-      return !!esperado && (items || []).some((item) => normalizar(item[key]) === esperado);
-    };
-
-    const medicoSolicitanteValido = existe(state.medicos, 'nome_completo', row?.medico_solicitante);
-    const medicoExecutanteValido = existe(state.medicos, 'nome_completo', row?.medico_executante);
+    const obterMedico = (nome) => (state.medicos || []).find((m) => normalizar(m.nome_completo) === normalizar(nome));
+    const medSol = obterMedico(row?.medico_solicitante);
+    const medExec = obterMedico(row?.medico_executante);
+    const medicoSolicitanteValido = !!medSol && !!medSol.crm;
+    const medicoExecutanteValido = !!medExec && !!medExec.crm;
     const unidadeSolicitanteValida = !!encontrarUnidadeAproximada(row?.unidade_solicitante, state.estabelecimentos);
     const unidadeExecutanteValida = !!encontrarUnidadeAproximada(row?.unidade_executante, state.estabelecimentos);
-    const unidadeExame = sanitizeText(row?.unidade_exame);
-    const unidadeExameValida = !unidadeExame || !!encontrarUnidadeAproximada(unidadeExame, state.estabelecimentos);
-    
-    // Agora que o fallback da OCI foi removido, precisamos garantir que ela não esteja vazia
+    const unidadeExameValida = !sanitizeText(row?.unidade_exame) || !!encontrarUnidadeAproximada(row?.unidade_exame, state.estabelecimentos);
     const ociValida = !!String(row?.oci || '').trim();
-
     return medicoSolicitanteValido && medicoExecutanteValido && unidadeSolicitanteValida && unidadeExecutanteValida && unidadeExameValida && ociValida;
   }
 
@@ -200,6 +195,22 @@
     const fields = definition.fields.map((field) => {
       const currentValue = record ? (record[field.name] ?? '') : '';
       const requiredFlag = field.required ? 'required' : '';
+
+      if (field.type === 'crm_uf') {
+        const valCrm = record ? (record.crm || '') : '';
+        const valUf = record ? (record.uf_crm || 'SP') : 'SP';
+        const ufs = ['SP', 'MG', 'RJ', 'ES', 'PR', 'SC', 'RS', 'MS', 'MT', 'GO', 'DF', 'BA', 'PE', 'CE', 'RN', 'PB', 'AL', 'SE', 'PI', 'MA', 'PA', 'AM', 'AP', 'RR', 'RO', 'AC', 'TO'];
+        const options = ufs.map(uf => `<option value="${uf}" ${valUf === uf ? 'selected' : ''}>${uf}</option>`).join('');
+        return `
+          <label style="display: flex; flex-direction: column;">
+            <span>${field.label}</span>
+            <div style="display: flex; gap: 8px;">
+              <input name="crm" type="text" value="${ui.escapeHtml(valCrm)}" placeholder="Apenas números" required style="flex: 2;" />
+              <select name="uf_crm" required style="flex: 1;">${options}</select>
+            </div>
+          </label>
+        `;
+      }
 
       if (field.type === 'select') {
         return `
@@ -491,7 +502,7 @@
     const totalNecessario = selecionados.length;
     const cadastrosInvalidos = selecionados.filter((row) => !isCadastroValido(row));
     if (cadastrosInvalidos.length) {
-      ui.showToast('error', `Atenção: ${cadastrosInvalidos.length} paciente(s) possuem médico, unidade ou OCI não preenchidos. Corrija-os antes de faturar.`);
+      ui.showToast('error', `Atenção: ${cadastrosInvalidos.length} paciente(s) possuem unidade pendente, ou médico sem CRM cadastrado. Corrija antes de faturar.`);
       return;
     }
 

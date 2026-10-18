@@ -126,7 +126,7 @@
         .sort((a, b) => (a.nome_completo || '').localeCompare(b.nome_completo || '', 'pt-BR', { sensitivity: 'base' }));
 
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="4" class="empty-state">Nenhum médico encontrado.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Nenhum médico encontrado.</td></tr>';
         return;
       }
 
@@ -134,6 +134,7 @@
         <tr>
           <td>${this.escapeHtml(item.nome_completo || '')}</td>
           <td>${this.escapeHtml(item.cartao_sus || '')}</td>
+          <td>${this.escapeHtml(item.crm || '')}/${this.escapeHtml(item.uf_crm || 'SP')}</td>
           <td>${this.escapeHtml(item.cbo || '')}</td>
           <td>
             <div class="row-actions">
