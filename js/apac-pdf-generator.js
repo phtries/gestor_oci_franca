@@ -462,8 +462,8 @@
 
       const medicoSolCompleto = buscarDadosMedicoCompleto(apac.cns_responsavel);
       if (medicoSolCompleto && medicoSolCompleto.crm) {
-        desenharTexto(page, fontBold, limitarTexto(medicoSolCompleto.nome_completo, 40), 138, 228, 7);
-        desenharTexto(page, fontBold, `CRM ${medicoSolCompleto.crm}/${medicoSolCompleto.uf_crm || 'SP'}`, 138, 230, 7);
+        desenharTexto(page, fontBold, limitarTexto(medicoSolCompleto.nome_completo, 40), 137.4, 227, 7);
+        desenharTexto(page, fontBold, `CRM ${medicoSolCompleto.crm}/${medicoSolCompleto.uf_crm || 'SP'}`, 137.4, 230, 7);
       }
     }
 
