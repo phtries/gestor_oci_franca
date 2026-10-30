@@ -205,6 +205,7 @@
   function mapearRacaCor(valor) {
     const texto = String(valor || '').trim().toUpperCase();
     if (!texto) return '00';
+    if (['01', '02', '03', '04', '05', '99'].includes(texto)) return texto;
     if (['BRANCA', 'BRANCO'].includes(texto)) return '01';
     if (['PRETA', 'NEGRA'].includes(texto)) return '02';
     if (['PARDA', 'MESTIÇA', 'MESTICO'].includes(texto)) return '03';
@@ -305,6 +306,17 @@
       throw new Error('Não é possível gerar remessa com pacientes inválidos: CPF, datas, CID e especialidade devem estar preenchidos.');
     }
 
+    const procedimentosDaLinha = (row, catalog) => {
+      const procedures = Array.isArray(row.procedimentos)
+        ? row.procedimentos
+        : (catalog.procedimentos_secundarios || []);
+      const codigoPrincipal = String(catalog.cod_principal || catalog.codigo_oci || '');
+      return procedures.filter((item) => (
+        item.tipo !== 'Principal'
+        && !(codigoPrincipal && String(item.cod_procedimento || item.codigo || item.cod || '') === codigoPrincipal)
+      ));
+    };
+
     const procedimentosTotais = [];
     for (const row of selectedRows) {
       // BUSCA FRESCA DO CATÁLOGO DE ESTADO (IGNORA O CACHE DO ROW)
@@ -313,13 +325,14 @@
       const principal = { cod: freshCatalog.cod_principal || '0902010026', qtd: 1 };
       procedimentosTotais.push(principal);
       
-      for (const item of freshCatalog.procedimentos_secundarios || []) {
-        const itemCode = String(item.cod_procedimento || item.cod || '0301010072').toUpperCase() === 'DINAMICO_RX'
-          ? extrairCodigoExame(row.exame || item.nome_procedimento || '', '0204060150')
-          : item.cod_procedimento || item.cod || '0301010072';
+      for (const item of procedimentosDaLinha(row, freshCatalog)) {
+        const code = item.cod_procedimento || item.codigo || item.cod || '0301010072';
+        const itemCode = String(code).toUpperCase() === 'DINAMICO_RX'
+          ? (item.codigo_real || extrairCodigoExame(row.exame || item.nome_procedimento || item.nome || '', '0204060150'))
+          : code;
         procedimentosTotais.push({
           cod: itemCode,
-          qtd: item.qtd_padrao || item.qtd || 1
+          qtd: item.qtd_padrao || item.quantidade || item.qtd || 1
         });
       }
     }
@@ -373,7 +386,7 @@
         cep: row.cep || '',
         sexo: row.sexo || '',
         bairro: row.bairro || '',
-        contato_1: row.contato_1 || ''
+        contato_1: row.contato || row.contato_1 || ''
       };
 
       registroLines.push(buildRegistro14({
@@ -398,12 +411,12 @@
           observacao: row.exame || '',
           exameTexto: row.exame || ''
         },
-        ...((freshCatalog.procedimentos_secundarios || []).map((item) => ({
-          cod: String(item.cod_procedimento || item.cod || '0301010072').toUpperCase() === 'DINAMICO_RX' ? 'DINAMICO_RX' : item.cod_procedimento || item.cod || '0301010072',
-          qtd: item.qtd_padrao || item.qtd || 1,
-          cnes: resolverCnesTerceiro(cnesExecutante, cnesUnidadeExame, item.exige_terceiro === true || item.exige_terceiro === "true"),
-          observacao: item.nome_procedimento || row.exame || '',
-          exameTexto: row.exame || item.nome_procedimento || ''
+        ...(procedimentosDaLinha(row, freshCatalog).map((item) => ({
+          cod: String(item.cod_procedimento || item.codigo || item.cod || '0301010072').toUpperCase() === 'DINAMICO_RX' ? (item.codigo_real || 'DINAMICO_RX') : item.cod_procedimento || item.codigo || item.cod || '0301010072',
+          qtd: item.qtd_padrao || item.quantidade || item.qtd || 1,
+          cnes: resolverCnesTerceiro(cnesExecutante, cnesUnidadeExame, item.is_terceiro === true || item.is_terceiro === "true" || item.exige_terceiro === true || item.exige_terceiro === "true"),
+          observacao: item.nome_real || item.nome_procedimento || item.nome || row.exame || '',
+          exameTexto: item.codigo_real || row.exame || item.nome_procedimento || item.nome || ''
         })))
       ];
 

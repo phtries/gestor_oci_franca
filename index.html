@@ -88,9 +88,12 @@
                 <button class="filter-btn" data-filter="valid" type="button">Apenas Válidos</button>
                 <button class="filter-btn" data-filter="alert" type="button">Com Alertas</button>
               </div>
+              <div style="display: flex; gap: 10px;">
+                <button id="btn-nova-apac" class="action-btn primary" type="button" style="font-weight: bold;">+ Nova APAC Manual</button>
+                <button id="btn-selecionar-todos" class="action-btn primary" type="button" style="font-weight: bold;">Selecionar Todos</button>
+                <button id="btn-avancar-datasus" class="action-btn primary" type="button" style="font-weight: bold;">Avançar para Remessa DATASUS ➔</button>
+              </div>
               <div class="actions-inline">
-                <button type="button" class="primary-btn" id="select-all-rows">Selecionar Todos</button>
-                <button type="button" class="primary-btn" id="btn-avancar-remessa">Avançar para Remessa DATASUS ➔</button>
                 <button type="button" class="secondary-btn delete-btn" id="btn-remover-selecionados">Excluir Selecionados</button>
                 <button type="button" class="secondary-btn" id="btn-limpar-grade">Limpar Grade</button>
               </div>
@@ -447,74 +450,99 @@
           <!-- Aba 1: Dados Pessoais -->
           <div class="quick-tab-panel active" data-remessa-panel="dados">
             <div class="form-grid">
-              <label><span>Nome completo</span><input name="nome" type="text" /></label>
-              <label><span>CPF</span><input name="cpf" type="text" /></label>
-              <label><span>Data de nascimento</span><input name="data_nascimento" type="date" /></label>
-              <label><span>Sexo</span><input name="sexo" type="text" /></label>
-              <label><span>Raça/Cor</span><input name="raca_cor" type="text" /></label>
-              <label><span>Mãe</span><input name="mae" type="text" /></label>
-              <label><span>Endereço</span><input name="rua" type="text" /></label>
-              <label><span>Número</span><input name="nro" type="text" /></label>
-              <label><span>Bairro</span><input name="bairro" type="text" /></label>
-              <label><span>CEP</span><input name="cep" type="text" /></label>
-              <label><span>Contato</span><input name="contato_1" type="text" /></label>
-              <label><span>CID</span><input name="cid" type="text" /></label>
+              <label><span>Nome do Paciente</span><input name="nome" type="text" id="conf-nome" /></label>
+              <label><span>Nome da Mãe</span><input name="mae" type="text" id="conf-mae" /></label>
+              <label><span>CPF</span><input name="cpf" type="text" id="conf-cpf" /></label>
+              <label><span>Data de Nascimento</span><input name="data_nascimento" type="date" id="conf-nascimento" /></label>
+              <label>
+                <span>Sexo</span>
+                <select name="sexo" id="conf-sexo">
+                  <option value="M">Masculino</option>
+                  <option value="F">Feminino</option>
+                </select>
+              </label>
+              <label>
+                <span>Raça / Cor</span>
+                <select name="raca" id="conf-raca">
+                  <option value="01">Branca</option>
+                  <option value="02">Preta</option>
+                  <option value="03">Parda</option>
+                  <option value="04">Amarela</option>
+                  <option value="05">Indígena</option>
+                  <option value="99" selected>Sem Informação</option>
+                </select>
+              </label>
+              <label><span>CEP (Somente Números)</span><input name="cep" type="text" id="conf-cep" maxlength="8" /></label>
+              <label><span>Bairro</span><input name="bairro" type="text" id="conf-bairro" /></label>
+              <label style="grid-column: span 2;"><span>Logradouro (Rua, Av.)</span><input name="endereco" type="text" id="conf-endereco" /></label>
+              <label><span>Número</span><input name="numero" type="text" id="conf-numero" /></label>
+              <label><span>Telefone / Contato</span><input name="contato" type="text" id="conf-contato" /></label>
+              <label><span>Município</span><input name="municipio" type="text" id="conf-municipio" /></label>
+              <label>
+                <span>UF</span>
+                <select name="uf" id="conf-uf">
+                  <option value="SP" selected>SP</option><option value="MG">MG</option>
+                </select>
+              </label>
             </div>
           </div>
 
           <!-- Aba 2: Procedimentos e Exames -->
           <div class="quick-tab-panel" data-remessa-panel="procedimentos">
-            <div class="form-grid">
-              <label>
-                <span>Especialidade / OCI</span>
-                <select name="oci" id="modal-select-oci">
-                  <option value="CARDIOLOGIA">CARDIOLOGIA</option>
-                  <option value="ORTOPEDIA">ORTOPEDIA</option>
-                  <option value="RISCO_CIRURGICO">RISCO_CIRURGICO</option>
-                </select>
-              </label>
-              <label>
-                <span>Exame / Procedimento</span>
-                <select name="exame" id="modal-select-exame"></select>
-              </label>
-              <label>
-                <span>Médico solicitante</span>
-                <select name="medico_solicitante" id="modal-select-medico-solicitante"></select>
-              </label>
-              <label>
-                <span>Unidade solicitante</span>
-                <select name="unidade_solicitante" id="modal-select-unidade-solicitante"></select>
-              </label>
-              <label>
-                <span>Médico executante</span>
-                <select name="medico_executante" id="modal-select-medico-executante"></select>
-              </label>
-              <label>
-                <span>Unidade executante</span>
-                <select name="unidade_executante" id="modal-select-unidade-executante"></select>
-              </label>
-              <label>
-                <span>Unidade executante do exame (Terceiro)</span>
-                <select name="unidade_exame" id="modal-select-unidade-exame"></select>
-              </label>
-              <label><span>Data do Exame</span><input name="data_exame" id="modal-data-exame" type="date" /></label>
+            <!-- LINHA 1: Especialidade e CID -->
+            <div class="form-grid" style="grid-template-columns: 2fr 1fr;">
+              <label><span>Especialidade / OCI</span><select name="oci" id="conf-oci"></select></label>
+              <label><span>CID Principal</span><input name="cid" type="text" id="conf-cid" placeholder="Ex: Z136" /></label>
+            </div>
+
+            <!-- LINHA 2: Tabela de Procedimentos -->
+            <div style="background: #0f172a; padding: 15px; border-radius: 8px; border: 1px solid #1e293b; margin-top: 15px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h4 style="color: #38bdf8; font-size: 14px; margin: 0;">Procedimentos da Remessa</h4>
+                <button type="button" id="btn-toggle-sigtap" class="action-btn" style="padding: 4px 10px; font-size: 16px; border-radius: 4px;" title="Adicionar Exame Complementar">+</button>
+              </div>
+
+              <!-- Painel Oculto SIGTAP -->
+              <div id="panel-sigtap" style="display: none; background: #1e293b; padding: 10px; border-radius: 4px; margin-bottom: 15px; border: 1px solid #334155;">
+                <div style="display: flex; gap: 10px; align-items: flex-end;">
+                  <label style="flex: 1; margin: 0;">
+                    <span style="font-size: 11px; margin-bottom: 5px; display: block;">Buscar SIGTAP (Código ou Nome)</span>
+                    <input type="text" id="busca-sigtap" placeholder="Ex: ELETROCARDIOGRAMA" list="lista-sigtap" style="width: 100%; border-radius: 4px; padding: 8px; background: #0f172a; border: 1px solid #334155; color: #f8fafc;" />
+                    <datalist id="lista-sigtap"></datalist>
+                  </label>
+                  <button type="button" id="btn-add-sigtap" class="action-btn" style="padding: 8px 15px; background: #0ea5e9; height: 35px;">Adicionar</button>
+                </div>
+              </div>
+
+              <div style="max-height: 200px; overflow-y: auto;">
+                <table class="data-table" style="width: 100%; font-size: 12px; margin: 0;">
+                  <thead><tr><th>Código</th><th>Descrição</th><th>Qtd</th><th>Terceiro?</th><th>Ação</th></tr></thead>
+                  <tbody id="cart-procedimentos"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- LINHA 3: Profissionais e Unidades -->
+            <div class="form-grid" style="margin-top: 15px;">
+              <label><span>Médico solicitante</span><select name="medico_solicitante" id="conf-med-sol"></select></label>
+              <label><span>Unidade solicitante</span><select name="unidade_solicitante" id="conf-uni-sol"></select></label>
+              <label><span>Médico executante</span><select name="medico_executante" id="conf-med-exec"></select></label>
+              <label><span>Unidade executante (Principal)</span><select name="unidade_executante" id="conf-uni-exec"></select></label>
+              <label><span>Unidade Terceirizada (Exame)</span><select name="unidade_exame" id="conf-uni-exame"></select></label>
+              <label><span>Data de Realização</span><input name="data_exame" type="date" id="conf-data-exame" /></label>
             </div>
           </div>
 
           <!-- Aba 3: Faturamento / Autorização -->
           <div class="quick-tab-panel" data-remessa-panel="faturamento">
             <div class="form-grid">
-              <label><span>Data início (1ª Consulta)</span><input name="data_inicial" id="modal-data-inicio" type="date" /></label>
-              <label><span>Data fim (2ª Consulta)</span><input name="data_final" id="modal-data-fim" type="date" /></label>
-              <label><span>Autorização / numeração</span><input name="numeracao_apac" type="text" /></label>
-              <label><span>Status</span>
-                <select name="status">
-                  <option value="valid">Válido</option>
-                  <option value="warning">Atenção</option>
-                </select>
-              </label>
-              <label style="grid-column: span 2;"><span>Observações</span><textarea name="observacoes" rows="4"></textarea></label>
+              <label><span>Data início (1ª Consulta)</span><input name="data_inicial" id="conf-data-inicio" type="date" /></label>
+              <label><span>Data fim (2ª Consulta)</span><input name="data_final" id="conf-data-fim" type="date" /></label>
             </div>
+            <label style="display: block; margin-top: 15px;">
+              <span>Observações (Justificativa)</span>
+              <textarea name="observacoes" id="conf-observacao" rows="4" style="width: 100%; border-radius: 4px; padding: 10px; background: #0f172a; border: 1px solid #334155; color: #f8fafc;"></textarea>
+            </label>
           </div>
 
           <div class="form-actions">

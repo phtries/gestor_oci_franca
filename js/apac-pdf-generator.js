@@ -278,7 +278,11 @@
     linhas.forEach(linha => {
       const tipo = linha.slice(0, 2);
       if (tipo === '01') {
-        header.competencia = strip(linha, 8, 13);
+        const compRaw = strip(linha, 8, 13);
+        header.competencia = compRaw;
+        if (compRaw.length === 6) {
+           compFormatada = `${compRaw.substring(4,6)}/${compRaw.substring(0,4)}`;
+        }
         header.orgao_origem = strip(linha, 24, 53);
       } else if (tipo === '14') {
         const numApac = strip(linha, 9, 21);
@@ -389,6 +393,16 @@
       const nomeEstabExec = buscarNomeEstabelecimento(apac.cnes_executante) || apac.cnes_executante || '';
       const nomeMedSol = buscarNomeMedico(apac.cns_responsavel) || apac.medico_responsavel || '';
       const nomeMedAut = buscarNomeMedico(apac.cns_autorizador) || apac.nome_autorizador || '';
+      const medicoSolCompleto = buscarDadosMedicoCompleto(apac.cns_responsavel);
+      const medicoAutCompleto = buscarDadosMedicoCompleto(apac.cns_autorizador);
+      const crmSolicitante = medicoSolCompleto?.crm ? ` CRM ${medicoSolCompleto.crm}/${medicoSolCompleto.uf_crm || 'SP'}` : '';
+      const crmAutorizador = medicoAutCompleto?.crm ? ` CRM ${medicoAutCompleto.crm}/${medicoAutCompleto.uf_crm || 'SP'}` : '';
+      const nomeSolicitantePdf = crmSolicitante
+        ? `${limitarTexto(nomeMedSol.toUpperCase(), Math.max(1, 40 - crmSolicitante.length - 3))}${crmSolicitante}`
+        : limitarTexto(nomeMedSol.toUpperCase(), 40);
+      const nomeAutorizadorPdf = crmAutorizador
+        ? `${limitarTexto(nomeMedAut.toUpperCase(), Math.max(1, 40 - crmAutorizador.length - 3))}${crmAutorizador}`
+        : limitarTexto(nomeMedAut.toUpperCase(), 40);
       const nomeProcPrinc = buscarNomeProcedimento(apac.procedimento_principal);
 
       const procStr = String(apac.procedimento_principal || '').trim();
@@ -404,6 +418,9 @@
       if (apac.bairro) endereco += ` - ${apac.bairro}`;
 
       desenharTexto(page, font, limitarTexto(nomeEstabSol, 65), 13, 32, 9);
+      if (compFormatada) {
+         desenharTexto(page, fontBold, `COMP.${compFormatada}`, 40, 18, 10);
+      }
       desenharTexto(page, font, apac.cnes_solicitante, 168, 32, 9);
       desenharTexto(page, font, limitarTexto(apac.nome_paciente, 65), 13, 46.5, 9);
 
@@ -440,12 +457,12 @@
       desenharTexto(page, font, limitarTexto(cidNome, 60), 14, 173, 9);
       desenharTexto(page, font, apac.cid_principal, 125, 173, 9);
 
-      desenharTexto(page, font, limitarTexto(nomeMedSol, 40), 13, 222, 9);
+      desenharTexto(page, font, nomeSolicitantePdf, 13, 222, 9);
       desenharTexto(page, font, apac.cns_responsavel, 55, 230, 9);
-      desenharTexto(page, font, formatarData(apac.data_inicio_validade), 110, 222, 9);
+      desenharTexto(page, font, formatarData(apac.data_inicio_validade), 112, 222, 9);
       desenharTexto(page, font, 'X', 18.8, 230.9, 7, 2);
 
-      desenharTexto(page, font, limitarTexto(nomeMedAut, 40), 13, 246, 9);
+      desenharTexto(page, font, nomeAutorizadorPdf, 13, 246, 9);
       desenharTexto(page, font, apac.codigo_emissor, 105, 246, 9);
       desenharTexto(page, font, apac.cns_autorizador, 55, 257.5, 9);
       
@@ -460,11 +477,7 @@
       desenharTexto(page, font, limitarTexto(nomeEstabExec, 65), 13, 283, 9);
       desenharTexto(page, font, apac.cnes_executante, 165, 283, 9);
 
-      const medicoSolCompleto = buscarDadosMedicoCompleto(apac.cns_responsavel);
-      if (medicoSolCompleto && medicoSolCompleto.crm) {
-        desenharTexto(page, fontBold, limitarTexto(medicoSolCompleto.nome_completo, 40), 137.4, 227, 7);
-        desenharTexto(page, fontBold, `CRM ${medicoSolCompleto.crm}/${medicoSolCompleto.uf_crm || 'SP'}`, 137.4, 230, 7);
-      }
+
     }
 
     return await pdfDoc.save();

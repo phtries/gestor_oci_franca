@@ -370,6 +370,12 @@ h1 {
   cursor: pointer;
 }
 
+.action-btn.primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--cyan), #1bb7cf);
+  color: #021018;
+}
+
 .action-btn.delete {
   border-color: rgba(255, 92, 122, 0.35);
   color: #ffd3db;
@@ -381,6 +387,23 @@ h1 {
   gap: 20px;
 }
 
+.oci-card-container {
+  height: 340px;
+  perspective: 1000px;
+}
+
+.oci-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s;
+  transform-style: preserve-3d;
+}
+
+.oci-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
 .oci-card {
   background: linear-gradient(180deg, rgba(17, 24, 39, 0.88), rgba(11, 18, 28, 0.8));
   border: 1px solid var(--line);
@@ -389,6 +412,23 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.oci-card-front,
+.oci-card-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.oci-card-back {
+  transform: rotateY(180deg);
+  background: #1e293b;
+  border-color: #334155;
 }
 
 .oci-card header {
@@ -424,6 +464,59 @@ h1 {
 
 .oci-meta strong {
   color: var(--text);
+}
+
+.oci-procedimentos-lista {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.oci-procedimento {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.oci-card-back h3 {
+  margin: 0;
+  color: #38bdf8;
+}
+
+.oci-audit-rules {
+  flex: 1;
+  min-height: 0;
+  color: #cbd5e1;
+  font-size: 0.9rem;
+  overflow: hidden;
+}
+
+.oci-audit-rules p {
+  margin: 0;
+}
+
+.oci-audit-rules .oci-cid-title {
+  margin-top: 10px;
+}
+
+.oci-cid-lista {
+  max-height: 120px;
+  margin-top: 5px;
+  padding: 8px;
+  border-radius: 4px;
+  background: #0f172a;
+  overflow-y: auto;
+}
+
+.oci-cid {
+  display: inline-block;
+  margin: 2px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #334155;
+  font-size: 0.85em;
 }
 
 .oci-rules {
