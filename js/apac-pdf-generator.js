@@ -398,11 +398,11 @@
       const crmSolicitante = medicoSolCompleto?.crm ? ` CRM ${medicoSolCompleto.crm}/${medicoSolCompleto.uf_crm || 'SP'}` : '';
       const crmAutorizador = medicoAutCompleto?.crm ? ` CRM ${medicoAutCompleto.crm}/${medicoAutCompleto.uf_crm || 'SP'}` : '';
       const nomeSolicitantePdf = crmSolicitante
-        ? `${limitarTexto(nomeMedSol.toUpperCase(), Math.max(1, 40 - crmSolicitante.length - 3))}${crmSolicitante}`
-        : limitarTexto(nomeMedSol.toUpperCase(), 40);
+        ? `${nomeMedSol.toUpperCase()}${crmSolicitante}`
+        : nomeMedSol.toUpperCase();
       const nomeAutorizadorPdf = crmAutorizador
-        ? `${limitarTexto(nomeMedAut.toUpperCase(), Math.max(1, 40 - crmAutorizador.length - 3))}${crmAutorizador}`
-        : limitarTexto(nomeMedAut.toUpperCase(), 40);
+        ? `${nomeMedAut.toUpperCase()}${crmAutorizador}`
+        : nomeMedAut.toUpperCase();
       const nomeProcPrinc = buscarNomeProcedimento(apac.procedimento_principal);
 
       const procStr = String(apac.procedimento_principal || '').trim();
@@ -477,7 +477,10 @@
       desenharTexto(page, font, limitarTexto(nomeEstabExec, 65), 13, 283, 9);
       desenharTexto(page, font, apac.cnes_executante, 165, 283, 9);
 
-
+      if (medicoSolCompleto && medicoSolCompleto.crm) {
+        desenharTexto(page, fontBold, medicoSolCompleto.nome_completo.toUpperCase(), 137.4, 227, 7);
+        desenharTexto(page, fontBold, `CRM ${medicoSolCompleto.crm}/${medicoSolCompleto.uf_crm || 'SP'}`, 137.4, 230, 7);
+      }
     }
 
     return await pdfDoc.save();
