@@ -33,6 +33,19 @@
         { cod_procedimento: '0301010072', nome_procedimento: 'CONSULTA MEDICA EM ATENCAO ESPECIALIZADA', qtd_padrao: 2, exige_terceiro: false },
         { cod_procedimento: 'DINAMICO_RX', nome_procedimento: 'RADIOGRAFIA', qtd_padrao: 1, exige_terceiro: true }
       ]
+    },
+    {
+      id: 'proc-4',
+      tipo_oci: 'ORTOPEDIA_USG',
+      cod_principal: '0903010020',
+      nome_oci: 'OCI AVALIACAO DIAGNOSTICA EM ORTOPEDIA COM RECURSOS DE RADIOLOGIA E ULTRASSONOGRAFIA',
+      idade_minima: 0,
+      idade_maxima: 130,
+      cids_permitidos: 'I234, I511, M122, M236, M65, M650, M651, M652, M654, M658, M659, M66, M662, M663, M664, M665, M673, M680, M700, M87, M871, M872, M873, M878, M879, M903, M904, M905, S532, S533, S633, S932',
+      procedimentos_secundarios: [
+        { cod_procedimento: '0301010072', nome_procedimento: 'CONSULTA MEDICA EM ATENCAO ESPECIALIZADA', qtd_padrao: 2, exige_terceiro: false },
+        { cod_procedimento: '0205020062', nome_procedimento: 'ULTRASSONOGRAFIA DE ARTICULACAO', qtd_padrao: 1, exige_terceiro: true }
+      ]
     }
   ];
 

@@ -1,6 +1,15 @@
 (function (global) {
   const CRLF = '\r\n';
 
+  function limparNomeMedico(nome) {
+    return String(nome ?? '')
+      .replace(/\bpreceptor(?:a)?\b[\s\-\/:]*|[\(\[\{]\s*preceptor(?:a)?\s*[\)\]\}][\s\-\/:]*/gi, '')
+      .replace(/[\(\[\{]\s*[,;]?\s*[\)\]\}]/g, '')
+      .replace(/\s*[\-\/:]\s*$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   function sanitizeBasic(value) {
     if (value === null || value === undefined) return '';
     return String(value)
@@ -356,8 +365,8 @@
       const freshCatalog = (appState?.procedimentos_oci || []).find((c) => c.tipo_oci === row.oci) || row.catalog || {};
 
       const apac = sanitizeNumeric(row.numeracao_apac || row.numeracao || '');
-      const medicoSolicitante = appState?.medicos?.find((item) => item.nome_completo && item.nome_completo.toUpperCase() === String(row.medico_solicitante || '').toUpperCase());
-      const medicoExecutante = appState?.medicos?.find((item) => item.nome_completo && item.nome_completo.toUpperCase() === String(row.medico_executante || row.medico_solicitante || '').toUpperCase()) || medicoSolicitante;
+      const medicoSolicitante = appState?.medicos?.find((item) => item.nome_completo && limparNomeMedico(item.nome_completo).toUpperCase() === limparNomeMedico(row.medico_solicitante).toUpperCase());
+      const medicoExecutante = appState?.medicos?.find((item) => item.nome_completo && limparNomeMedico(item.nome_completo).toUpperCase() === limparNomeMedico(row.medico_executante || row.medico_solicitante).toUpperCase()) || medicoSolicitante;
       
       const unidadeSol = window.encontrarUnidadeAproximada ? window.encontrarUnidadeAproximada(row.unidade_solicitante, appState?.estabelecimentos) : null;
       const unidadeExec = window.encontrarUnidadeAproximada ? window.encontrarUnidadeAproximada(row.unidade_executante || row.unidade_solicitante, appState?.estabelecimentos) : null;

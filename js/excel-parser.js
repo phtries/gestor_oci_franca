@@ -19,6 +19,15 @@
     return String(value).trim();
   }
 
+  function limparNomeMedico(nome) {
+    return String(nome ?? '')
+      .replace(/\bpreceptor(?:a)?\b[\s\-\/:]*|[\(\[\{]\s*preceptor(?:a)?\s*[\)\]\}][\s\-\/:]*/gi, '')
+      .replace(/[\(\[\{]\s*[,;]?\s*[\)\]\}]/g, '')
+      .replace(/\s*[\-\/:]\s*$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   function formatarDataIso(valor) {
     if (valor === null || valor === undefined || valor === '') return '';
 
@@ -69,9 +78,14 @@
     return text.replace(/\./g, '').replace(/[^A-Z0-9]/g, '').slice(0, 6);
   }
 
-  function detectOci(value) {
+  function detectOci(value, exameTexto = '') {
     const text = String(value || '').toUpperCase();
+    const exameSemAcento = String(exameTexto || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase();
     if (text.includes('CARDIO')) return 'CARDIOLOGIA';
+    if (text.includes('ORTO') && (exameSemAcento.includes('0205020062') || exameSemAcento.includes('ULTRASSONOGRAFIA'))) return 'ORTOPEDIA_USG';
     if (text.includes('ORTO')) return 'ORTOPEDIA';
     if (text.includes('RISCO')) return 'RISCO_CIRURGICO';
     
@@ -80,6 +94,9 @@
   }
 
   function resolverExameDetectado(exameTexto, oci, examesCatalogo = []) {
+    if (oci === 'ORTOPEDIA_USG') {
+      return '0205020062 ULTRASSONOGRAFIA DE ARTICULACAO';
+    }
     if (oci === 'CARDIOLOGIA' || oci === 'RISCO_CIRURGICO') {
       return '0211020036 ELETROCARDIOGRAMA';
     }
@@ -197,13 +214,13 @@
       const cep = sanitizeCep(getRowValue(normalizedRow, ['CEP', 'Cep', 'Cep paciente']));
       const contato = String(getRowValue(normalizedRow, ['Contato 1', 'Contato', 'Telefone']) || '').replace(/\D/g, '').slice(0, 11);
       const exameBruto = getRowValue(normalizedRow, ['Exame', 'Exame / Procedimento', 'Procedimento', 'Nome do exame']) || '';
-      const medicoSolicitante = getRowValue(normalizedRow, ['Médico solicitante', 'Medico solicitante', 'Profissional', 'Profissional1']) || '';
+      const medicoSolicitante = limparNomeMedico(getRowValue(normalizedRow, ['Médico solicitante', 'Medico solicitante', 'Profissional', 'Profissional1']) || '');
       const unidadeSolicitante = getRowValue(normalizedRow, ['Unidade solicitante', 'Unidade Solicitante', 'Unidade Solicitante ', 'Unidade']) || '';
-      const medicoExecutante = getRowValue(normalizedRow, ['Nome Médico executante', 'Profissional2', 'Medico executante', 'Médico executante']) || '';
+      const medicoExecutante = limparNomeMedico(getRowValue(normalizedRow, ['Nome Médico executante', 'Profissional2', 'Medico executante', 'Médico executante']) || '');
       const unidadeExecutante = getRowValue(normalizedRow, ['Unidade Executante', 'Unidade executante', 'Unidade']) || '';
       const unidadeExame = getRowValue(normalizedRow, ['Unidade exame', 'Unidade do Exame', 'Unidade exame ']) || '';
       
-      const oci = detectOci(especialidade);
+      const oci = detectOci(especialidade, exameBruto);
       const exame = resolverExameDetectado(exameBruto, oci, examesCatalogo);
 
       return {
@@ -249,6 +266,7 @@
     normalizeText,
     buildParsedRows,
     formatarDataIso,
-    resolverExameDetectado
+    resolverExameDetectado,
+    limparNomeMedico
   };
 })(window);

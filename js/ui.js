@@ -1,4 +1,13 @@
 (function (global) {
+  function limparNomeMedico(nome) {
+    return String(nome ?? '')
+      .replace(/\bpreceptor(?:a)?\b[\s\-\/:]*|[\(\[\{]\s*preceptor(?:a)?\s*[\)\]\}][\s\-\/:]*/gi, '')
+      .replace(/[\(\[\{]\s*[,;]?\s*[\)\]\}]/g, '')
+      .replace(/\s*[\-\/:]\s*$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   const ui = {
     procedimentosCarrinho: [],
 
@@ -348,7 +357,7 @@
           let codigoReal = procedimentoSalvo?.codigo_real || null;
           let nomeReal = procedimentoSalvo?.nome_real || null;
           if (String(codigo).toUpperCase() === 'DINAMICO_RX' && !codigoReal) {
-            const exameImportado = this.exameImportadoAtual.replace(/\D/g, '');
+            const exameImportado = this.exameImportadoAtual.match(/\d{10}/)?.[0] || this.exameImportadoAtual.replace(/\D/g, '').slice(0, 10);
             const examesOrtopedia = Array.isArray(this.currentState?.exames_ortopedia)
               ? this.currentState.exames_ortopedia
               : [];
@@ -756,7 +765,7 @@
       const rows = baseRows.filter((row) => {
         if (filter === 'valid') return row.status === 'valid';
         if (filter === 'alert') return row.status === 'warning' || row.status === 'invalid';
-        if (filter === 'CARDIOLOGIA' || filter === 'ORTOPEDIA' || filter === 'RISCO_CIRURGICO') return row.oci === filter;
+        if (filter === 'CARDIOLOGIA' || filter === 'ORTOPEDIA' || filter === 'ORTOPEDIA_USG' || filter === 'RISCO_CIRURGICO') return row.oci === filter;
         return true;
       }).filter((row) => (
         !this.filtroErroAtivo ||
@@ -824,6 +833,15 @@
 
       select.innerHTML = '';
 
+      if (tipoOci === 'ORTOPEDIA_USG') {
+        const opt = document.createElement('option');
+        opt.value = '0205020062 ULTRASSONOGRAFIA DE ARTICULACAO';
+        opt.textContent = '0205020062 — ULTRASSONOGRAFIA DE ARTICULACAO';
+        opt.selected = true;
+        select.appendChild(opt);
+        return;
+      }
+
       if (tipoOci === 'CARDIOLOGIA' || tipoOci === 'RISCO_CIRURGICO') {
         const opt = document.createElement('option');
         opt.value = '0211020036 ELETROCARDIOGRAMA';
@@ -867,7 +885,8 @@
       const select = document.getElementById(selectId);
       if (!select) return;
 
-      const current = String(currentValue || '').trim();
+      const ehMedico = selectId === 'conf-med-sol' || selectId === 'conf-med-exec';
+      const current = ehMedico ? limparNomeMedico(currentValue) : String(currentValue || '').trim();
       const currentUpper = current.toUpperCase();
       const sortedItems = (Array.isArray(items) ? [...items] : [])
         .filter((item) => String(item?.[valueKey] || '').trim())
@@ -883,8 +902,10 @@
         const option = document.createElement('option');
         option.value = value;
         option.textContent = label;
-        
-        if (currentUpper && value.toUpperCase() === currentUpper) {
+        const valueComparavel = ehMedico ? limparNomeMedico(value).toUpperCase() : value.toUpperCase();
+        const labelComparavel = ehMedico ? limparNomeMedico(label).toUpperCase() : label.toUpperCase();
+
+        if (currentUpper && (valueComparavel === currentUpper || labelComparavel === currentUpper)) {
           option.selected = true;
           valorExisteNoCatalogo = true;
         }

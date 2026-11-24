@@ -2,6 +2,18 @@
   const STORAGE_KEY = 'gestor_oci_state_v1';
 
   const api = {
+    mergeDefaultOcis(defaultState, state) {
+      const base = this.normalizeState(state);
+      const atuais = Array.isArray(base.procedimentos_oci) ? base.procedimentos_oci : [];
+      const defaults = Array.isArray(defaultState?.procedimentos_oci) ? defaultState.procedimentos_oci : [];
+      const codigos = new Set(atuais.map((item) => String(item?.cod_principal || item?.codigo_oci || '').trim()).filter(Boolean));
+      const faltantes = defaults.filter((item) => {
+        const codigo = String(item?.cod_principal || item?.codigo_oci || '').trim();
+        return codigo && !codigos.has(codigo);
+      });
+      base.procedimentos_oci = faltantes.length ? [...atuais, ...faltantes] : atuais;
+      return base;
+    },
     readLocalStorage() {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { return null; }
     },
@@ -10,7 +22,8 @@
     },
     hydrateState(defaultState) {
       const saved = this.readLocalStorage();
-      return this.normalizeState(saved ? { ...defaultState, ...saved } : defaultState);
+      const state = this.normalizeState(saved ? { ...defaultState, ...saved } : defaultState);
+      return this.mergeDefaultOcis(defaultState, state);
     },
     normalizeState(state) {
       const base = {
@@ -64,12 +77,22 @@
         const cloudState = await global.GestorOCIFirebaseAdapter.load();
         if (cloudState) {
           // Mescla catálogos da nuvem com dados locais sensíveis
+          const locaisOcis = Array.isArray(localState.procedimentos_oci) ? localState.procedimentos_oci : [];
+          const nuvemOcis = Array.isArray(cloudState.procedimentos_oci) ? cloudState.procedimentos_oci : [];
+          const codigosOcis = new Set();
+          const procedimentosOci = [...nuvemOcis, ...locaisOcis].filter((item) => {
+            const codigo = String(item?.cod_principal || item?.codigo_oci || '').trim();
+            if (codigo && codigosOcis.has(codigo)) return false;
+            if (codigo) codigosOcis.add(codigo);
+            return true;
+          });
           Object.assign(localState, {
             medicos: cloudState.medicos || localState.medicos,
             estabelecimentos: cloudState.estabelecimentos || localState.estabelecimentos,
-            procedimentos_oci: cloudState.procedimentos_oci || localState.procedimentos_oci,
+            procedimentos_oci: procedimentosOci,
             exames_ortopedia: cloudState.exames_ortopedia || localState.exames_ortopedia
           });
+          Object.assign(localState, { procedimentos_oci: this.mergeDefaultOcis(defaultState, localState).procedimentos_oci });
           this.saveState(localState);
         }
       }

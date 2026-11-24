@@ -23,7 +23,7 @@
     exame: {
       title: 'Exame de Radiologia',
       fields: [
-        { name: 'cod', label: 'Código TUSS (10 dígitos)', type: 'text', required: true },
+        { name: 'cod', label: 'Código SUS (10 dígitos)', type: 'text', required: true },
         { name: 'nome', label: 'Descrição do exame', type: 'text', required: true }
       ]
     },
@@ -56,6 +56,19 @@
 
   function somenteDigitos(value) {
     return String(value ?? '').replace(/\D/g, '');
+  }
+
+  function extrairCodigoExame(value) {
+    return String(value ?? '').trim().match(/\d{10}/)?.[0] || somenteDigitos(value).slice(0, 10);
+  }
+
+  function limparNomeMedico(nome) {
+    return String(nome ?? '')
+      .replace(/\bpreceptor(?:a)?\b[\s\-\/:]*|[\(\[\{]\s*preceptor(?:a)?\s*[\)\]\}][\s\-\/:]*/gi, '')
+      .replace(/[\(\[\{]\s*[,;]?\s*[\)\]\}]/g, '')
+      .replace(/\s*[\-\/:]\s*$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function parseDataValidadeApac(value) {
@@ -166,7 +179,7 @@
   function isCadastroValido(row, state = appState) {
     const pendencias = [];
     const normalizar = (value) => sanitizeText(value).toUpperCase();
-    const obterMedico = (nome) => (state.medicos || []).find((m) => normalizar(m.nome_completo) === normalizar(nome));
+    const obterMedico = (nome) => (state.medicos || []).find((m) => normalizar(limparNomeMedico(m.nome_completo)) === normalizar(limparNomeMedico(nome)));
     const medSol = obterMedico(row?.medico_solicitante);
     const medExec = obterMedico(row?.medico_executante);
     if (!medSol || !medSol.crm) pendencias.push('Médico Solicitante sem CRM');
@@ -236,8 +249,9 @@
 
         const cid = row.cid_principal || row.cid;
         if (cid && regraOci.cids_permitidos) {
-          const cidsAceitos = String(regraOci.cids_permitidos).split(',').map((item) => normalizar(item));
-          if (cidsAceitos.length > 0 && !cidsAceitos.includes(normalizar(cid))) {
+          const cidPacienteLimpo = String(cid).replace(/\./g, '');
+          const cidsAceitos = String(regraOci.cids_permitidos).split(',').map((item) => normalizar(String(item).replace(/\./g, '')));
+          if (cidsAceitos.length > 0 && !cidsAceitos.includes(normalizar(cidPacienteLimpo))) {
             pendencias.push(`CID ${cid} incompatível com a OCI`);
           }
         }
@@ -268,7 +282,7 @@
           if (rxPendente) pendencias.push('Raio-X obrigatório não selecionado');
         } else {
           if (row.exame) {
-            const exameLimpo = somenteDigitos(row.exame);
+            const exameLimpo = extrairCodigoExame(row.exame);
             const isObrig = procedimentosOci.some((procedimento) => (
               somenteDigitos(obterCodigo(procedimento)) === exameLimpo
             ));
@@ -282,7 +296,7 @@
           }
 
           if (temDinamico) {
-            const exameLimpo = somenteDigitos(row.exame || '');
+            const exameLimpo = extrairCodigoExame(row.exame || '');
             const isRxValido = examesOrtopedia.some((exame) => (
               somenteDigitos(exame.codigo || exame.cod) === exameLimpo
             ));
@@ -331,7 +345,7 @@
     return (appState.remessaRows || []).filter((row) => {
       if (filtro === 'valid') return row.status === 'valid';
       if (filtro === 'alert') return row.status === 'warning' || row.status === 'invalid';
-      if (['CARDIOLOGIA', 'ORTOPEDIA', 'RISCO_CIRURGICO'].includes(filtro)) return row.oci === filtro;
+      if (['CARDIOLOGIA', 'ORTOPEDIA', 'ORTOPEDIA_USG', 'RISCO_CIRURGICO'].includes(filtro)) return row.oci === filtro;
       return true;
     });
   }
@@ -740,7 +754,8 @@
       status,
       nome: sanitizeText(row.nome),
       cpf: sanitizeText(row.cpf),
-      medico_solicitante: sanitizeText(row.medico_solicitante),
+      medico_solicitante: limparNomeMedico(row.medico_solicitante),
+      medico_executante: limparNomeMedico(row.medico_executante),
       unidade_solicitante: sanitizeText(row.unidade_solicitante),
       exame: sanitizeText(row.exame),
       observacoes: sanitizeText(row.observacoes || '')
@@ -823,8 +838,8 @@
     const rows = selecionados.map((row, index) => {
       const catalog = appState.procedimentos_oci.find((item) => item.tipo_oci === row.oci) || appState.procedimentos_oci[0] || {};
       const numeracao = numUsadas[index] || row.numeracao_apac || '0000000000000';
-      const medicoSolicitante = appState.medicos.find((item) => item.nome_completo && item.nome_completo.toUpperCase() === String(row.medico_solicitante || '').toUpperCase());
-      const medicoExecutante = appState.medicos.find((item) => item.nome_completo && item.nome_completo.toUpperCase() === String(row.medico_executante || row.medico_solicitante || '').toUpperCase()) || medicoSolicitante;
+      const medicoSolicitante = appState.medicos.find((item) => item.nome_completo && limparNomeMedico(item.nome_completo).toUpperCase() === limparNomeMedico(row.medico_solicitante).toUpperCase());
+      const medicoExecutante = appState.medicos.find((item) => item.nome_completo && limparNomeMedico(item.nome_completo).toUpperCase() === limparNomeMedico(row.medico_executante || row.medico_solicitante).toUpperCase()) || medicoSolicitante;
       const unidadeSolicitante = encontrarUnidadeAproximada(row.unidade_solicitante, appState.estabelecimentos);
       const unidadeExecutante = encontrarUnidadeAproximada(row.unidade_executante || row.unidade_solicitante, appState.estabelecimentos) || unidadeSolicitante;
       const unidadeExame = encontrarUnidadeAproximada(row.unidade_exame, appState.estabelecimentos);
