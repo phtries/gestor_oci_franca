@@ -567,12 +567,7 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
-  function gerarRelatorioConferenciaXlsx(apacs) {
-    if (typeof XLSX === 'undefined') {
-      window.GestorOCI.UI.showToast('warning', 'A biblioteca XLSX não está disponível. O relatório de conferência não foi gerado.');
-      return;
-    }
-
+  async function gerarRelatorioConferenciaXlsx(apacs) {
     const competenciaApac = apacs[0]?.competencia || '';
     const competenciaDigitos = somenteDigitos(competenciaApac);
     const competenciaFallback = /^\d{2}\/\d{4}$/.test(String(competenciaApac))
@@ -584,8 +579,152 @@
     const compArquivo = compLabel !== 'N/A'
       ? compLabel.replace('/', '_')
       : new Date().toISOString().slice(0, 10);
+
+    if (window.ExcelJS) {
+      const wb = new window.ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Conferencia OCI', {
+        views: [{ state: 'frozen', ySplit: 2 }],
+        pageSetup: {
+          orientation: 'landscape',
+          fitToPage: true,
+          fitToWidth: 1,
+          fitToHeight: 0,
+          printTitlesRow: '1:2'
+        }
+      });
+
+      ws.mergeCells('A1:D1');
+      ws.getCell('A1').value = `CONFERÊNCIA OCI FÍSICA - COMP. ${compLabel}`;
+      ws.getRow(1).height = 30;
+      ws.getCell('A1').fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF0F172A' }
+      };
+      ws.getCell('A1').font = {
+        name: 'Calibri',
+        size: 13,
+        bold: true,
+        color: { argb: 'FFFFFFFF' }
+      };
+      ws.getCell('A1').alignment = {
+        horizontal: 'center',
+        vertical: 'middle'
+      };
+
+      const headerRow = ws.addRow(['APAC', 'NOME', 'OCI', 'UNIDADE SOLICITANTE']);
+      headerRow.height = 24;
+      headerRow.eachCell((cell) => {
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FF1E3A5F' }
+        };
+        cell.font = {
+          name: 'Calibri',
+          size: 10,
+          bold: true,
+          color: { argb: 'FFFFFFFF' }
+        };
+        cell.alignment = {
+          horizontal: 'center',
+          vertical: 'middle'
+        };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+        };
+      });
+      ws.autoFilter = 'A2:D2';
+
+      ws.columns[0].width = 22;
+      ws.columns[1].width = 42;
+      ws.columns[2].width = 24;
+      ws.columns[3].width = 36;
+
+      apacs.forEach((apac, index) => {
+        const row = ws.addRow([
+          formatarApacComPontos(apac.numero_apac),
+          (apac.nome_paciente || '').trim().toUpperCase(),
+          buscarTipoOci(apac.procedimento_principal),
+          buscarNomeEstabelecimento(apac.cnes_solicitante) || apac.cnes_solicitante || ''
+        ]);
+        row.height = 20;
+
+        row.eachCell((cell, colNumber) => {
+          if (index % 2 === 0) {
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: 'FFF8FAFC' }
+            };
+          }
+          cell.font = {
+            name: 'Calibri',
+            size: 10,
+            color: { argb: 'FF0F172A' }
+          };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+          };
+
+          if (colNumber === 1) {
+            cell.numFmt = '@';
+            cell.alignment = { horizontal: 'center', vertical: 'middle' };
+          } else if (colNumber === 2 || colNumber === 4) {
+            cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+          } else if (colNumber === 3) {
+            cell.alignment = { horizontal: 'center', vertical: 'middle' };
+          }
+        });
+      });
+
+      const totalRow = ws.addRow(['TOTAL DE APACs', apacs.length, '', '']);
+      totalRow.height = 22;
+      totalRow.eachCell((cell) => {
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FFE2E8F0' }
+        };
+        cell.font = {
+          name: 'Calibri',
+          size: 10,
+          bold: true,
+          color: { argb: 'FF0F172A' }
+        };
+        cell.border = {
+          top: { style: 'medium', color: { argb: 'FF0F172A' } },
+          left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+        };
+      });
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `Conferencia_OCI_Fisica_${compArquivo}.xlsx`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return;
+    }
+
+    if (typeof XLSX === 'undefined') {
+      window.GestorOCI.UI.showToast('warning', 'A biblioteca XLSX não está disponível. O relatório de conferência não foi gerado.');
+      return;
+    }
+
     const linhas = [
-      [`CONFERENCIA OCI FISICA - COMP. ${compLabel}`],
+      [`CONFERÊNCIA OCI FÍSICA - COMP. ${compLabel}`],
       ['APAC', 'NOME', 'OCI', 'UNIDADE SOLICITANTE'],
       ...apacs.map(apac => [
         String(formatarApacComPontos(apac.numero_apac) || ''),

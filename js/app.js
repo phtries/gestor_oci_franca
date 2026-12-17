@@ -199,15 +199,20 @@
     }
 
     const cpfLimpo = somenteDigitos(row?.cpf || '');
+    const ociAtual = normalizar(row?.oci || '');
     const gradeData = Array.isArray(state.remessaRows)
       ? state.remessaRows
       : window.GestorOCI?.State?.gradeData;
     if (
       cpfLimpo &&
+      ociAtual &&
       Array.isArray(gradeData) &&
-      gradeData.filter((item) => somenteDigitos(item.cpf || '') === cpfLimpo).length > 1
+      gradeData.filter((item) => (
+        somenteDigitos(item.cpf || '') === cpfLimpo &&
+        normalizar(item.oci || '') === ociAtual
+      )).length > 1
     ) {
-      pendencias.push('CPF Duplicado na Remessa');
+      pendencias.push('CPF Duplicado na mesma OCI');
     }
 
     if (row?.oci) {
