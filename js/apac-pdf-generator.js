@@ -164,6 +164,46 @@
     return PROCEDIMENTOS_FALLBACK[limpo] || '';
   }
 
+  const TIPOS_OCI_LABELS = {
+    RISCO_CIRURGICO: 'RISCO CIRURGICO',
+    CARDIOLOGIA: 'CARDIOLOGIA',
+    ORTOPEDIA: 'ORTOPEDIA',
+    ORTOPEDIA_USG: 'ORTOPEDIA (USG)'
+  };
+
+  const TIPOS_OCI_FALLBACK = {
+    '0902010018': 'RISCO CIRURGICO',
+    '0902010026': 'CARDIOLOGIA',
+    '0903010011': 'ORTOPEDIA',
+    '0903010020': 'ORTOPEDIA (USG)',
+    '0905010035': 'OFTALMOLOGIA',
+    '0905010019': 'OFTALMOLOGIA'
+  };
+
+  function buscarTipoOci(cod) {
+    const limpo = somenteDigitos(cod);
+    if (!limpo) return buscarNomeProcedimento(cod);
+
+    try {
+      const raw = localStorage.getItem('gestor_oci_state_v1');
+      if (raw) {
+        const local = JSON.parse(raw);
+        if (Array.isArray(local.procedimentos_oci)) {
+          const procOci = local.procedimentos_oci.find(p => p && (
+            somenteDigitos(p.cod_principal) === limpo ||
+            somenteDigitos(p.codigo_oci) === limpo
+          ));
+          if (procOci) {
+            const tipo = String(procOci.tipo_oci || procOci.especialidade || '').trim();
+            if (tipo) return TIPOS_OCI_LABELS[tipo] || tipo.replace(/_/g, ' ');
+          }
+        }
+      }
+    } catch (e) {}
+
+    return TIPOS_OCI_FALLBACK[limpo] || buscarNomeProcedimento(cod);
+  }
+
   function buscarNomeEstabelecimento(cnes) {
     if (!cnes) return '';
     const limpo = somenteDigitos(cnes);
@@ -273,6 +313,7 @@
   }
 
   function parseRemessaTxt(conteudo) {
+    compFormatada = '';
     const linhas = conteudo.split(/\r?\n/).filter(l => l.trim().length > 0);
     const header = {};
     const apacs = {};
@@ -526,6 +567,48 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
+  function gerarRelatorioConferenciaXlsx(apacs) {
+    if (typeof XLSX === 'undefined') {
+      window.GestorOCI.UI.showToast('warning', 'A biblioteca XLSX não está disponível. O relatório de conferência não foi gerado.');
+      return;
+    }
+
+    const competenciaApac = apacs[0]?.competencia || '';
+    const competenciaDigitos = somenteDigitos(competenciaApac);
+    const competenciaFallback = /^\d{2}\/\d{4}$/.test(String(competenciaApac))
+      ? String(competenciaApac)
+      : competenciaDigitos.length === 6
+        ? `${competenciaDigitos.substring(4, 6)}/${competenciaDigitos.substring(0, 4)}`
+        : '';
+    const compLabel = compFormatada || competenciaFallback || 'N/A';
+    const compArquivo = compLabel !== 'N/A'
+      ? compLabel.replace('/', '_')
+      : new Date().toISOString().slice(0, 10);
+    const linhas = [
+      [`CONFERENCIA OCI FISICA - COMP. ${compLabel}`],
+      ['APAC', 'NOME', 'OCI', 'UNIDADE SOLICITANTE'],
+      ...apacs.map(apac => [
+        String(formatarApacComPontos(apac.numero_apac) || ''),
+        (apac.nome_paciente || '').trim().toUpperCase(),
+        buscarTipoOci(apac.procedimento_principal),
+        buscarNomeEstabelecimento(apac.cnes_solicitante) || apac.cnes_solicitante || ''
+      ])
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(linhas);
+    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 3 } }];
+    ws['!cols'] = [{ wch: 22 }, { wch: 38 }, { wch: 24 }, { wch: 34 }];
+
+    apacs.forEach((apac, index) => {
+      const cell = ws[`A${index + 3}`];
+      if (cell) cell.t = 's';
+    });
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Conferencia OCI');
+    XLSX.writeFile(wb, `Conferencia_OCI_Fisica_${compArquivo}.xlsx`);
+  }
+
+  let compFormatada = '';
   let apacsCarregadas = [];
 
   function initUI() {
@@ -672,7 +755,8 @@
             }
           }
         }
-        window.GestorOCI.UI.showToast('success', 'PDF gerado com sucesso!');
+        setTimeout(() => gerarRelatorioConferenciaXlsx(apacsFiltradas), 400);
+        window.GestorOCI.UI.showToast('success', 'PDF e relatório de conferência (.xlsx) gerados com sucesso!');
       } catch (err) {
         window.GestorOCI.UI.showToast('error', 'Erro ao gerar PDF: ' + err.message);
       } finally {
@@ -683,5 +767,5 @@
   }
 
   document.addEventListener('DOMContentLoaded', initUI);
-  global.GestorOCIApacPdf = { parseRemessaTxt, gerarPdfApacs };
+  global.GestorOCIApacPdf = { parseRemessaTxt, gerarPdfApacs, gerarRelatorioConferenciaXlsx };
 })(window);
